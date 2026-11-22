@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hybrid PSO Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:ital,wght@0,400;0,500;0,700;0,800;0,900;1,800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0d12; --panel:rgba(16,19,26,.86); --line:rgba(255,255,255,.09); --ink:#eef1f4; --muted:#98a2ad; --faint:#5b6470;
+  --yellow:#ffd43b; --hpso:#4dabf7; --psohc:#ff922b; --red:#ff6b6b; --green:#51cf66; --teal:#3bc9db;
+  --sans:"Inter Tight",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#gl.drag{cursor:grabbing}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;left:0;top:0;white-space:nowrap;font-size:13px;font-weight:700;color:var(--ink);text-shadow:0 1px 3px #000,0 0 8px #000;will-change:transform}
+.lbl.tag{background:rgba(11,13,18,.78);border:1px solid var(--line);border-radius:7px;padding:3px 8px;text-shadow:none}
+.lbl.big{font-size:22px;font-weight:900;letter-spacing:-.02em}
+.lbl.mono{font-family:var(--mono);font-size:12px}
+.lbl small{font-family:var(--mono);font-weight:400;color:var(--muted);font-size:11px}
+.ok{color:var(--green)} .no{color:var(--red)}
+header#top{position:fixed;top:16px;left:20px;right:20px;display:flex;align-items:center;gap:14px;pointer-events:none}
+.chip{background:var(--yellow);color:#111;font-family:var(--mono);font-weight:700;font-size:12px;padding:3px 9px;border-radius:5px}
+.brand{font-family:var(--mono);font-size:13px;color:var(--muted);display:flex;gap:10px;align-items:center}
+#panel{position:fixed;left:20px;top:58px;bottom:86px;width:410px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;overflow:auto;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:opacity .35s,transform .35s}
+#panel.hide{opacity:0;transform:translateX(-12px)}
+.kicker{font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;display:flex;gap:8px;align-items:center}
+#panel h1{font-size:30px;line-height:1.05;font-weight:900;letter-spacing:-.03em;margin:0 0 14px}
+#panel h1 em{font-style:italic;color:var(--yellow)}
+#panel p,#panel li{font-size:15px;line-height:1.5;color:#d5dae0;margin:0 0 10px}
+#panel b{color:#fff}
+#panel ol{padding-left:20px;margin:0 0 12px}
+.hpso{color:var(--hpso)} .psohc{color:var(--psohc)} .y{color:var(--yellow)}
+.formula{font-family:var(--mono);font-size:13px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:8px;padding:8px 10px;line-height:1.6;margin:0 0 12px;color:#e9ecef}
+.ref{font-size:12.5px;line-height:1.45;color:var(--muted);border-left:3px solid var(--yellow);padding:4px 0 4px 10px;margin:12px 0}
+.ref a{color:var(--ink)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.btn{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);color:var(--ink);border-radius:9px;padding:8px 13px;font:700 14px var(--sans);cursor:pointer;white-space:nowrap}
+.btn:hover{background:rgba(255,255,255,.12)}
+.btn.pri{background:var(--yellow);color:#111;border-color:var(--yellow)}
+.btn.pri:hover{filter:brightness(1.06)}
+.btn:disabled{opacity:.35;cursor:default}
+.seg{display:inline-flex;border:1px solid rgba(255,255,255,.16);border-radius:9px;overflow:hidden}
+.seg button{background:transparent;border:0;border-right:1px solid rgba(255,255,255,.12);color:var(--ink);padding:7px 11px;font:700 13px var(--sans);cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:#111}
+.row{display:flex;gap:10px;align-items:center}
+label.sl{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--muted)}
+label.sl input[type=range]{accent-color:var(--yellow);width:120px}
+label.sl output{font-family:var(--mono);color:var(--ink);font-size:12px;min-width:36px}
+input[type=number]{background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--ink);border-radius:7px;padding:5px 7px;width:70px;font-family:var(--mono)}
+.log{font-family:var(--mono);font-size:12px;line-height:1.55;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-height:190px;overflow:auto;color:#ced4da}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.kpi{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.kpi .k{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.kpi .v{font-size:24px;font-weight:900;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi .u{font-size:11.5px;color:var(--muted)}
+#hud{position:fixed;right:20px;top:58px;width:360px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:opacity .35s}
+#hud.hide{opacity:0;pointer-events:none}
+#hud canvas{width:100%;height:170px;display:block}
+.hudt{font-family:var(--mono);font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.legend{display:flex;gap:12px;font-size:12.5px;font-weight:700;margin-top:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:4px;border-radius:2px;margin-right:5px;vertical-align:middle}
+nav#rail{position:fixed;left:20px;right:20px;bottom:18px;height:52px;display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:0 10px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#dots{flex:1;display:flex;gap:4px;justify-content:space-between;overflow-x:auto}
+#dots button{flex:1;min-width:0;background:transparent;border:0;color:var(--muted);font:600 12px var(--sans);padding:6px 4px;border-radius:8px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-top:3px solid rgba(255,255,255,.08)}
+#dots button.on{color:#fff;border-top-color:var(--yellow);background:rgba(255,255,255,.05)}
+#dots button.seen{border-top-color:rgba(255,212,59,.35)}
+#rail .nb{width:40px;height:36px;border-radius:9px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);color:#fff;font-weight:900;font-size:16px;cursor:pointer;flex:none}
+#tip{position:fixed;pointer-events:none;background:#000c;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.5;display:none;z-index:10}
+#hint{position:fixed;right:24px;bottom:84px;font-family:var(--mono);font-size:11px;color:var(--faint)}
+.papers{display:grid;gap:10px;margin:14px 0}
+.paper{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.paper h4{margin:0 0 4px;font-size:16px}
+.team{font-size:12.5px;color:var(--muted);line-height:1.6;font-family:var(--mono)}
+table.t{border-collapse:collapse;width:100%;font-size:12.5px;margin:6px 0}
+table.t th{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;color:var(--muted);text-align:right;padding:3px 6px;border-bottom:1px solid var(--line)}
+table.t td{text-align:right;padding:3px 6px;border-bottom:1px solid rgba(255,255,255,.04);font-variant-numeric:tabular-nums}
+table.t th:first-child,table.t td:first-child{text-align:left}
+@media (max-width:900px){#panel{width:auto;right:20px;top:auto;height:44%;bottom:80px}#hud{display:none}#hint{display:none}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="labels"></div>
+<header id="top"><div class="brand"><span class="chip">SOKA · K3</span>Hybrid PSO Explorer · H-PSO vs PSO-HC</div></header>
+<aside id="panel"><div class="kicker" id="pKick"></div><h1 id="pTitle"></h1><div id="pBody"></div></aside>
+<div id="hud" class="hide"></div>
+<nav id="rail"><button class="nb" id="prev" aria-label="Sebelumnya">←</button><div id="dots"></div><button class="nb" id="next" aria-label="Berikutnya">→</button></nav>
+<div id="hint">geser = putar · scroll = zoom · ← → = bab</div>
+<div id="tip"></div>
+
+<script src="lib/three.min.js"></script>
+<script>
+/* fallback: if the bundled file is missing, load Three.js from the CDN */
+if (!window.THREE) document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"><\/script>');
+</script>
+<script>
+"use strict";
+const D = /*__DATA__*/null;
+const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const fmt = (v, d = 0) => v == null || isNaN(v) ? "–" : v.toLocaleString("id-ID", { minimumFractionDigits: d, maximumFractionDigits: d });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const COL = { hpso: 0x4dabf7, psohc: 0xff922b, yellow: 0xffd43b, red: 0xff6b6b, green: 0x51cf66, teal: 0x3bc9db, gray: 0xadb5bd };
+const NAME = { HPSO: "H-PSO", PSOHC: "PSO-HC" };
+
+/* ================= renderer / scene ================= */
+const canvas = $("#gl");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0d12);
+scene.fog = new THREE.Fog(0x0b0d12, 70, 170);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 600);
+scene.add(new THREE.HemisphereLight(0xc8d8ff, 0x161a22, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 1.05);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 140 });
+scene.add(sun, sun.target);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: 0x0f1218, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const grid = new THREE.GridHelper(600, 300, 0x1b2029, 0x151920); grid.position.y = 0.01; scene.add(grid);
+
+const W = { toy: V3(0, 0, 0), land: V3(0, 0, -72), race: V3(0, 0, 72), bars: V3(88, 0, 0), podium: V3(-88, 0, 0) };
+function group(at) { const g = new THREE.Group(); g.position.copy(at); scene.add(g); return g; }
+const std = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: .55, metalness: .05 }, o));
+
+/* ================= tweens ================= */
+const tweens = [];
+const easeIO = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+function anim(dur, fn, done, ease = easeIO) { const t = { dur, el: 0, fn, done, ease, dead: false }; tweens.push(t); return t; }
+const animP = (dur, fn) => new Promise(r => anim(dur, fn, r));
+function tickTweens(dt) {
+  for (let i = tweens.length - 1; i >= 0; i--) {
+    const t = tweens[i];
+    if (t.dead) { tweens.splice(i, 1); continue; }
+    t.el += dt; const p = Math.min(1, t.el / t.dur); t.fn(t.ease(p), p);
+    if (p >= 1) { tweens.splice(i, 1); t.done && t.done(); }
+  }
+}
+
+/* ================= camera rig ================= */
+const rig = { t: V3(), theta: .6, phi: 1.0, r: 40 };
+function applyRig() {
+  const s = Math.sin(rig.phi);
+  camera.position.set(rig.t.x + rig.r * s * Math.sin(rig.theta), rig.t.y + rig.r * Math.cos(rig.phi), rig.t.z + rig.r * s * Math.cos(rig.theta));
+  camera.lookAt(rig.t);
+  sun.position.set(rig.t.x + 22, 55, rig.t.z + 30); sun.target.position.copy(rig.t);
+}
+let flyTw = null;
+function flyTo(p, dur = 1.8) {
+  if (flyTw) flyTw.dead = true;
+  const t0 = rig.t.clone(), th0 = rig.theta, ph0 = rig.phi, r0 = rig.r;
+  let dth = p.theta - th0; dth = Math.atan2(Math.sin(dth), Math.cos(dth));
+  flyTw = anim(dur, e => { rig.t.lerpVectors(t0, p.t, e); rig.theta = th0 + dth * e; rig.phi = ph0 + (p.phi - ph0) * e; rig.r = r0 + (p.r - r0) * e; });
+}
+let drag = null, autoSpin = 0;
+canvas.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }; canvas.classList.add("drag"); canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener("pointermove", e => {
+  if (drag) { rig.theta -= (e.clientX - drag.x) * .005; rig.phi = Math.max(.12, Math.min(1.48, rig.phi - (e.clientY - drag.y) * .004)); drag.x = e.clientX; drag.y = e.clientY; if (flyTw) flyTw.dead = true; }
+  else hover(e);
+});
+canvas.addEventListener("pointerup", e => { canvas.classList.remove("drag"); if (drag && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 5) click(e); drag = null; });
+canvas.addEventListener("wheel", e => { e.preventDefault(); rig.r = Math.max(8, Math.min(150, rig.r * (1 + e.deltaY * .001))); }, { passive: false });
+
+/* ================= html labels ================= */
+const labels = [], tmpV = V3();
+function label(world, html, cls, pos) { const el = document.createElement("div"); el.className = "lbl " + (cls || ""); el.innerHTML = html; $("#labels").appendChild(el); const L = { world, el, pos, on: true, set(h) { el.innerHTML = h; } }; labels.push(L); return L; }
+let activeWorlds = new Set();
+function updateLabels() {
+  const w = innerWidth, h = innerHeight;
+  for (const L of labels) {
+    if (!L.on || !activeWorlds.has(L.world)) { L.el.style.display = "none"; continue; }
+    L.pos(tmpV); const d = tmpV.distanceTo(camera.position); tmpV.project(camera);
+    if (tmpV.z > 1 || d > 120) { L.el.style.display = "none"; continue; }
+    L.el.style.display = "block";
+    L.el.style.transform = `translate(-50%,-100%) translate(${(tmpV.x * .5 + .5) * w}px,${(-tmpV.y * .5 + .5) * h}px)`;
+  }
+}
+const at = (obj, off = V3()) => v => obj.localToWorld(v.copy(off));
+
+/* ================= 2D mini chart ================= */
+function chart(cv, series, o = {}) {
+  const dpr = Math.min(2, devicePixelRatio), W_ = cv.clientWidth, H_ = cv.clientHeight; cv.width = W_ * dpr; cv.height = H_ * dpr;
+  const g = cv.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, W_, H_);
+  const pts = series.flatMap(s => s.pts); if (!pts.length) return;
+  const L = 46, R = 8, T = 8, B = 22;
+  const x0 = o.x0 ?? Math.min(...pts.map(p => p[0])), x1 = o.x1 ?? Math.max(...pts.map(p => p[0]));
+  let y0 = o.y0 ?? Math.min(...pts.map(p => p[1])), y1 = o.y1 ?? Math.max(...pts.map(p => p[1])); const pad = (y1 - y0) * .08 || 1; y0 -= pad; y1 += pad;
+  const fx = x => L + (x - x0) / (x1 - x0 || 1) * (W_ - L - R), fy = y => H_ - B - (y - y0) / (y1 - y0) * (H_ - T - B);
+  g.font = "11px JetBrains Mono, monospace"; g.fillStyle = "#98a2ad"; g.strokeStyle = "rgba(255,255,255,.07)";
+  for (let i = 0; i <= 4; i++) { const v = y0 + (y1 - y0) * i / 4, y = fy(v); g.beginPath(); g.moveTo(L, y); g.lineTo(W_ - R, y); g.stroke(); g.textAlign = "right"; g.fillText((o.yf || (v => fmt(v)))(v), L - 6, y + 4); }
+  g.textAlign = "center"; for (let i = 0; i <= 4; i++) { const v = x0 + (x1 - x0) * i / 4; g.fillText((o.xf || (v => fmt(v)))(v), fx(v), H_ - 6); }
+  for (const s of series) { g.strokeStyle = s.color; g.lineWidth = s.w || 2.5; g.setLineDash(s.dash || []); g.beginPath(); s.pts.forEach((p, i) => i ? g.lineTo(fx(p[0]), fy(p[1])) : g.moveTo(fx(p[0]), fy(p[1]))); g.stroke(); g.setLineDash([]); }
+}
+
+/* =====================================================================
+   WORLD 1: toy datacenter (10 task, 3 VM) — dipakai bab Masalah, LC, HC
+   ===================================================================== */
+const TOY = { T: [9000, 4000, 7000, 3000, 8000, 2000, 6000, 5000, 1000, 4500], V: [1000, 1500, 2500], X: [-7, 0, 7], S: .34 };
+const toyG = group(W.toy);
+const toy = { stacks: [[], [], []], blocks: [], plats: [], vmLbl: [], taskLbl: [], busy: false };
+TOY.V.forEach((mips, k) => {
+  const p = new THREE.Mesh(new THREE.BoxGeometry(5, .5, 5), std(0x1d2330, { emissive: 0x000000 }));
+  p.position.set(TOY.X[k], .25, 0); p.receiveShadow = true; toyG.add(p); toy.plats.push(p);
+  const rim = new THREE.LineSegments(new THREE.EdgesGeometry(p.geometry), new THREE.LineBasicMaterial({ color: 0x3a4250 })); p.add(rim);
+  toy.vmLbl.push(label("toy", `VM${k + 1} <small>${fmt(mips)} MIPS</small>`, "tag", at(p, V3(0, -.2, 3.1))));
+});
+TOY.T.forEach((len, j) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), std(new THREE.Color().setHSL((j * 37 % 360) / 360, .62, .62)));
+  m.castShadow = true; m.receiveShadow = true; m.userData.task = j;
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .35 })));
+  m.position.set(-9.45 + j * 2.1, .6, 8); m.scale.set(1.7, 1, 1.7); toyG.add(m); toy.blocks.push(m);
+  toy.taskLbl.push(label("toy", `T${j + 1}`, "mono", v => toyG.localToWorld(v.set(m.position.x, m.position.y - m.scale.y / 2 + .45, m.position.z + m.scale.z / 2 + .05))));
+});
+function hPlane(w, d, color, op) {
+  const g = new THREE.Group();
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false }));
+  pl.rotation.x = -Math.PI / 2; g.add(pl);
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(w, d)), new THREE.LineBasicMaterial({ color })); e.rotation.x = -Math.PI / 2; g.add(e);
+  g.userData.ty = 0; return g;
+}
+const mkPlane = hPlane(23, 7.4, COL.red, .14); toyG.add(mkPlane);
+const idealPlane = hPlane(23, 7.4, COL.teal, .08); toyG.add(idealPlane);
+const mkLbl = label("toy", "", "tag", at(mkPlane, V3(-11.6, 0, -3.7)));
+const idealLbl = label("toy", "", "tag", at(idealPlane, V3(-11.6, 0, 0)));
+const LC_T = TOY.T.reduce((a, b) => a + b) / TOY.V.reduce((a, b) => a + b);
+idealPlane.position.y = idealPlane.userData.ty = .5 + LC_T * TOY.S;
+idealLbl.set(`<span style="color:var(--teal)">ideal LC = ${fmt(LC_T, 1)} s</span>`);
+const quota = TOY.V.map((_, k) => { const b = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(4.2, LC_T * TOY.S, 4.2)), new THREE.LineBasicMaterial({ color: COL.teal })); b.position.set(TOY.X[k], .5 + LC_T * TOY.S / 2, 0); toyG.add(b); return b; });
+const toyLoads = () => TOY.V.map((v, k) => toy.stacks[k].reduce((s, j) => s + TOY.T[j] / v, 0));
+const toyMk = () => Math.max(...toyLoads());
+function setBlock(j, pos, sc, dur, arc) {
+  const b = toy.blocks[j]; if (b.userData.tw) b.userData.tw.dead = true;
+  const p0 = b.position.clone(), s0 = b.scale.clone();
+  b.userData.tw = anim(dur, e => { b.position.lerpVectors(p0, pos, e); if (arc) b.position.y += Math.sin(Math.PI * e) * arc; b.scale.lerpVectors(s0, sc, e); });
+}
+function toyLayout(dur = .7, arcTask = -1) {
+  const placed = new Set();
+  toy.stacks.forEach((st, k) => { let y = .5; st.forEach(j => { placed.add(j); const h = TOY.T[j] / TOY.V[k] * TOY.S; setBlock(j, V3(TOY.X[k], y + h / 2, 0), V3(3.4, h, 3.4), dur, j === arcTask ? 4 : 0); y += h; }); });
+  const q = TOY.T.map((_, j) => j).filter(j => !placed.has(j)).sort((a, b) => TOY.T[b] - TOY.T[a] || a - b);
+  q.forEach((j, i) => { const h = TOY.T[j] / 1500 * TOY.S; setBlock(j, V3(-9.45 + i * 2.1, h / 2 + .02, 8), V3(1.7, h, 1.7), dur, 0); });
+  const mk = toyMk(); mkPlane.userData.ty = .5 + mk * TOY.S; mkPlane.visible = mk > 0;
+  mkLbl.set(`<span style="color:var(--red)">makespan = ${fmt(mk, 2)} s</span>`); mkLbl.on = mk > 0;
+  bottleneckGlow();
+}
+function placeMap(map) { toy.stacks = [[], [], []]; map.forEach((k, j) => { if (k >= 0) toy.stacks[k].push(j); }); }
+let showBottleneck = false;
+function bottleneckGlow() {
+  const l = toyLoads(), b = l.indexOf(Math.max(...l));
+  toy.plats.forEach((p, k) => { const on = showBottleneck && k === b && l[b] > 0; p.material.emissive.setHex(on ? 0x5a1010 : 0); });
+  toy.vmLbl.forEach((L, k) => L.set(`VM${k + 1} <small>${fmt(TOY.V[k])} MIPS</small>${showBottleneck && k === b && l[b] > 0 ? ' <span class="no">● bottleneck</span>' : ""}${L.extra || ""}`));
+}
+function flashPlat(k, hex) { const m = toy.plats[k].material; anim(.9, e => m.emissive.setHex(hex).multiplyScalar(1 - e), () => bottleneckGlow(), p => p); }
+
+/* LC heuristic on the toy (Barut & Firildak, Alg. 2) */
+function lcToySteps() {
+  const ld = TOY.V.map(v => v * LC_T), busy = [0, 0, 0], steps = [];
+  const order = TOY.T.map((_, j) => j).sort((a, b) => TOY.T[b] - TOY.T[a] || a - b);
+  for (const j of order) {
+    const len = TOY.T[j], checks = []; let ch = -1, fb = null;
+    for (const k of [2, 1, 0]) { const ok = ld[k] >= len; checks.push({ k, rem: ld[k], ok }); if (ok) { ch = k; break; } }
+    if (ch < 0) { fb = TOY.V.map((v, k) => busy[k] + len / v); ch = fb.indexOf(Math.min(...fb)); }
+    ld[ch] -= len; busy[ch] += len / TOY.V[ch]; steps.push({ j, len, checks, fb, ch });
+  }
+  return steps;
+}
+const LC_STEPS = lcToySteps();
+
+/* =====================================================================
+   WORLD 2: fitness landscape (metafora ruang solusi)
+   ===================================================================== */
+const landG = group(W.land);
+const LAND = { half: 9, hs: 1.15, G: [3, -2.5], L: [-4.5, 3.5], S: [2.55, -1.95] };
+function fLand(x, z) {
+  const rg = (x - 3) ** 2 + (z + 2.5) ** 2, rl = (x + 4.5) ** 2 + (z - 3.5) ** 2;
+  return 0.018 * (x * x + z * z) + 0.55 * (2 - Math.cos(1.7 * x) - Math.cos(1.7 * z)) - 2.6 * Math.exp(-rg / 1.4) - 1.9 * Math.exp(-rl / 5) + 2.6;
+}
+const hAt = (x, z) => fLand(x, z) * LAND.hs + .3;
+(function buildLand() {
+  const geo = new THREE.PlaneGeometry(18, 18, 140, 140); geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position, cols = [], fs = [];
+  for (let i = 0; i < pos.count; i++) { const f = fLand(pos.getX(i), pos.getZ(i)); fs.push(f); }
+  const lo = Math.min(...fs), hi = Math.max(...fs), c = new THREE.Color();
+  const stops = [[0, 0x1c3d8f], [.3, 0x1098ad], [.55, 0x37b24d], [.78, 0xfab005], [1, 0xfff3bf]];
+  for (let i = 0; i < pos.count; i++) {
+    pos.setY(i, fs[i] * LAND.hs); const t = (fs[i] - lo) / (hi - lo);
+    let a = stops[0], b = stops[stops.length - 1]; for (let s = 0; s < stops.length - 1; s++) if (t >= stops[s][0] && t <= stops[s + 1][0]) { a = stops[s]; b = stops[s + 1]; }
+    c.setHex(a[1]).lerp(new THREE.Color(b[1]), (t - a[0]) / (b[0] - a[0] || 1)).convertSRGBToLinear(); cols.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, metalness: 0 })); mesh.receiveShadow = true; landG.add(mesh);
+  const wire = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: .04 })); landG.add(wire);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(18.4, .3, 18.4), std(0x151922)); base.position.y = -.2; landG.add(base);
+})();
+const flag = (x, z, color) => { const g = new THREE.Group(); const pole = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 2.2), std(0xdee2e6)); pole.position.y = 1.1; const fl = new THREE.Mesh(new THREE.ConeGeometry(.35, .7, 3), std(color, { emissive: color, emissiveIntensity: .4 })); fl.rotation.z = -Math.PI / 2; fl.position.set(.35, 1.9, 0); g.add(pole, fl); g.position.set(x, hAt(x, z) - .3, z); landG.add(g); return g; };
+const gFlag = flag(...LAND.G.slice(0, 1), LAND.G[1], COL.green), lFlag = flag(LAND.L[0], LAND.L[1], COL.red);
+label("land", '<span class="ok">● optimum global</span>', "tag", at(gFlag, V3(0, 2.6, 0)));
+label("land", '<span class="no">● jebakan lokal</span>', "tag", at(lFlag, V3(0, 2.6, 0)));
+const seedMark = new THREE.Mesh(new THREE.OctahedronGeometry(.42), std(COL.yellow, { emissive: COL.yellow, emissiveIntensity: .6 }));
+seedMark.position.set(LAND.S[0], hAt(LAND.S[0], LAND.S[1]) + 1.2, LAND.S[1]); landG.add(seedMark);
+const seedLbl = label("land", '<span class="y">◆ jadwal heuristik LC</span>', "tag", at(seedMark, V3(-1.6, 1.4, 0)));
+seedMark.visible = false; seedLbl.on = false;
+label("land", '<small>sumbu horizontal = kandidat jadwal · tinggi = fitness (makin rendah makin baik)</small>', "tag", v => landG.localToWorld(v.set(0, 0, 9.8)));
+
+class LSwarm {
+  constructor(o) {
+    Object.assign(this, { n: 22, seedFrac: 0, hc: 0, seed: 1, color: COL.gray, ghost: false, name: "" }, o);
+    const r = this.r = mulberry32(this.seed * 977 + 13), H = LAND.half - .4;
+    const gauss = () => Math.sqrt(-2 * Math.log(r() + 1e-9)) * Math.cos(2 * Math.PI * r());
+    this.x = []; this.v = []; this.pb = []; this.pbf = []; this.gbf = Infinity; this.hist = []; this.it = 0;
+    const seeded = Math.round(this.seedFrac * this.n);
+    for (let i = 0; i < this.n; i++) {
+      const p = i < seeded ? [LAND.S[0] + gauss() * .9, LAND.S[1] + gauss() * .9] : [(r() * 2 - 1) * H, (r() * 2 - 1) * H];
+      p[0] = Math.max(-H, Math.min(H, p[0])); p[1] = Math.max(-H, Math.min(H, p[1]));
+      this.x.push(p); this.v.push([(r() - .5) * .6, (r() - .5) * .6]); this.pb.push(p.slice());
+      const f = fLand(...p); this.pbf.push(f); if (f < this.gbf) { this.gbf = f; this.gb = p.slice(); }
+    }
+    this.seeded = seeded; this.prev = this.x.map(p => p.slice()); this.hist.push(this.gbf);
+    const mat = std(this.color, { emissive: this.color, emissiveIntensity: this.ghost ? .15 : .5, transparent: this.ghost, opacity: this.ghost ? .45 : 1 });
+    this.meshes = this.x.map((p, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(i < seeded ? .34 : .28, 16, 12), mat); m.castShadow = !this.ghost; landG.add(m); return m; });
+    this.trails = this.x.map(() => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(14 * 3), 3)); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: this.color, transparent: true, opacity: this.ghost ? .15 : .4 })); landG.add(l); return l; });
+    this.trailPts = this.x.map(p => Array(14).fill(0).map(() => [p[0], hAt(...p), p[1]]));
+    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, 7, 10), new THREE.MeshBasicMaterial({ color: this.color, transparent: true, opacity: this.ghost ? .25 : .75 }));
+    landG.add(this.beam); this.place(1);
+  }
+  place(e) {
+    this.x.forEach((p, i) => { const q = this.prev[i], x = q[0] + (p[0] - q[0]) * e, z = q[1] + (p[1] - q[1]) * e; this.meshes[i].position.set(x, hAt(x, z), z); });
+    this.beam.position.set(this.gb[0], hAt(...this.gb) + 3.5, this.gb[1]);
+  }
+  pushTrail() {
+    this.trails.forEach((l, i) => { const t = this.trailPts[i]; t.shift(); const p = this.x[i]; t.push([p[0], hAt(...p), p[1]]); const a = l.geometry.attributes.position; t.forEach((q, k) => a.setXYZ(k, q[0], q[1], q[2])); a.needsUpdate = true; });
+  }
+  step() {
+    const r = this.r, H = LAND.half - .4; this.prev = this.x.map(p => p.slice());
+    for (let i = 0; i < this.n; i++) {
+      const x = this.x[i], v = this.v[i];
+      for (let d = 0; d < 2; d++) { v[d] = .72 * v[d] + 1.49 * r() * (this.pb[i][d] - x[d]) + 1.49 * r() * (this.gb[d] - x[d]); v[d] = Math.max(-1.1, Math.min(1.1, v[d])); x[d] = Math.max(-H, Math.min(H, x[d] + v[d])); }
+      const f = fLand(...x); if (f < this.pbf[i]) { this.pbf[i] = f; this.pb[i] = x.slice(); } if (f < this.gbf) { this.gbf = f; this.gb = x.slice(); }
+    }
+    const probes = [];
+    for (let s = 0; s < this.hc; s++) {
+      const a = r() * Math.PI * 2, st = .35 + r() * .5, c = [Math.max(-H, Math.min(H, this.gb[0] + Math.cos(a) * st)), Math.max(-H, Math.min(H, this.gb[1] + Math.sin(a) * st))];
+      const fc = fLand(...c), ok = fc < this.gbf; probes.push({ from: this.gb.slice(), to: c, ok }); if (ok) { this.gbf = fc; this.gb = c; }
+    }
+    this.it++; this.hist.push(this.gbf); return probes;
+  }
+  dispose() { [...this.meshes, ...this.trails, this.beam].forEach(o => landG.remove(o)); }
+}
+const land = { swarms: [], playing: false, busy: false, maxIt: 45, mode: "pso" };
+function probeFx(pr, color) {
+  const a = V3(pr.from[0], hAt(...pr.from) + .1, pr.from[1]), b = V3(pr.to[0], hAt(...pr.to) + .1, pr.to[1]);
+  const col = pr.ok ? COL.green : COL.red;
+  const s = new THREE.Mesh(new THREE.SphereGeometry(.16, 12, 8), new THREE.MeshBasicMaterial({ color: col, transparent: true }));
+  s.position.copy(b); const g = new THREE.BufferGeometry().setFromPoints([a, b]); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: col, transparent: true }));
+  landG.add(s, l); anim(.9, e => { s.material.opacity = l.material.opacity = 1 - e; }, () => landG.remove(s, l), p => p);
+}
+async function landStep() {
+  if (land.busy || land.swarms.every(s => s.it >= land.maxIt)) { land.playing = false; landCtl(); return; }
+  land.busy = true;
+  const probes = land.swarms.map(s => s.step());
+  land.swarms.forEach(s => s.pushTrail());
+  await animP(.42, e => land.swarms.forEach(s => s.place(e)));
+  for (let i = 0; i < land.swarms.length; i++) if (probes[i].length) { for (const p of probes[i]) { probeFx(p); await wait(45); } land.swarms[i].place(1); }
+  land.busy = false; landHud();
+}
+function landReset(cfgs) { land.swarms.forEach(s => s.dispose()); land.swarms = cfgs.map(c => new LSwarm(c)); land.playing = false; landHud(); landCtl(); }
+function landHud() {
+  const hud = $("#hud"); const S = land.swarms;
+  hud.innerHTML = `<div class="hudt">fitness gBest per iterasi</div><canvas id="hc1"></canvas><div class="legend">${S.map(s => `<span><i style="background:#${s.color.toString(16).padStart(6, "0")}"></i>${s.name} · ${fmt(s.gbf, 3)}</span>`).join("")}</div><div class="hudt" style="margin-top:8px">iterasi ${Math.max(...S.map(s => s.it))} / ${land.maxIt}</div>`;
+  chart($("#hc1"), S.map(s => ({ color: "#" + s.color.toString(16).padStart(6, "0"), pts: s.hist.map((v, i) => [i, v]), dash: s.ghost ? [5, 4] : null })), { x0: 0, x1: land.maxIt, yf: v => fmt(v, 1) });
+}
+function landCtl() { const b = $("#lPlay"); if (b) b.textContent = land.playing ? "❚❚ Jeda" : "▶ Jalankan"; }
+
+/* =====================================================================
+   WORLD 3: race — 2 datacenter nyata (20 VM) menjalankan kedua hybrid
+   ===================================================================== */
+const VMS = [];
+[[2, 8, 2000, "L"], [6, 4, 1500, "M"], [12, 2, 1000, "S"]].forEach(([c, p, mips, t]) => { for (let i = 0; i < c; i++) VMS.push({ pes: p, mips, cap: p * mips, type: t }); });
+function loadW(n) { return D.workloads[n].map((t, i) => ({ len: t[0], arr: t[1], id: i })).sort((a, b) => a.arr - b.arr || a.id - b.id); }
+function evaluate(map, T) {
+  const m = VMS.length, slots = VMS.map(v => new Float64Array(v.pes)), end = new Float64Array(m), work = new Float64Array(m); let mk = 0;
+  for (let j = 0; j < T.length; j++) { const k = map[j], s = slots[k]; let b = 0; for (let q = 1; q < s.length; q++) if (s[q] < s[b]) b = q; const f = Math.max(T[j].arr, s[b]) + T[j].len / VMS[k].mips; s[b] = f; if (f > end[k]) end[k] = f; if (f > mk) mk = f; work[k] += T[j].len; }
+  return { mk, end, work };
+}
+function lcHeuristic(T) {
+  const m = VMS.length, cs = VMS.reduce((a, v) => a + v.cap, 0), L = T.reduce((a, t) => a + t.len, 0) / cs, ld = VMS.map(v => v.cap * L), busy = new Float64Array(m), map = new Int32Array(T.length);
+  const vo = VMS.map((_, k) => k).sort((a, b) => VMS[b].cap - VMS[a].cap || a - b), to = T.map((_, j) => j).sort((a, b) => T[b].len - T[a].len || a - b);
+  for (const j of to) { const len = T[j].len; let ch = -1; for (const k of vo) if (ld[k] >= len) { ch = k; break; } if (ch < 0) { let best = Infinity; for (let k = 0; k < m; k++) { const f = busy[k] + len / VMS[k].cap; if (f < best) { best = f; ch = k; } } } map[j] = ch; ld[ch] -= len; busy[ch] += len / VMS[ch].cap; }
+  return map;
+}
+class Swarm {
+  constructor(o) {
+    Object.assign(this, { pop: 30, wMax: .9, wMin: .4, c1: 1.496, c2: 1.496, vmax: 2, feMax: 3000, hc: 0, seedFrac: 0 }, o);
+    const n = this.T.length, m = VMS.length, r = this.r = mulberry32(this.seed * 7919 + (this.mode === "HPSO" ? 2 : 3));
+    this.n = n; this.m = m; this.fe = 0; this.hist = []; this.it = 0;
+    this.hcSteps = this.mode === "PSOHC" ? this.hc : 0;
+    this.maxIter = Math.max(1, Math.floor((this.feMax - this.pop) / (this.pop + this.hcSteps)));
+    const heur = this.mode === "HPSO" ? lcHeuristic(this.T) : null, seeded = heur ? Math.max(1, Math.round(this.seedFrac * this.pop)) : 0;
+    this.x = []; this.v = []; this.pb = []; this.pbf = []; this.gbf = Infinity;
+    for (let i = 0; i < this.pop; i++) {
+      const x = new Float64Array(n), v = new Float64Array(n);
+      for (let k = 0; k < n; k++) { if (i < seeded) { let vm = heur[k]; if (i > 0 && r() < .1) vm = Math.floor(r() * m); x[k] = vm + r() * .999; } else x[k] = r() * m; v[k] = (r() * 2 - 1) * this.vmax; }
+      this.x.push(x); this.v.push(v); this.pb.push(x.slice());
+      const map = this.dec(x), ev = this.ev(map); this.pbf.push(ev.mk);
+      if (ev.mk < this.gbf) { this.gbf = ev.mk; this.gb = x.slice(); this.gm = map; this.ge = ev; }
+    }
+    this.hist.push([this.fe, this.gbf]); this.accepted = 0;
+  }
+  dec(x) { const o = new Int32Array(x.length); for (let k = 0; k < x.length; k++) o[k] = Math.max(0, Math.min(this.m - 1, Math.floor(x[k]))); return o; }
+  ev(map) { this.fe++; return evaluate(map, this.T); }
+  get done() { return this.it >= this.maxIter || this.fe >= this.feMax; }
+  step() {
+    if (this.done) return; const { n, m, r } = this, w = this.wMax - (this.wMax - this.wMin) * this.it / this.maxIter;
+    for (let i = 0; i < this.pop && this.fe < this.feMax; i++) {
+      const x = this.x[i], v = this.v[i], pb = this.pb[i];
+      for (let k = 0; k < n; k++) { v[k] = w * v[k] + this.c1 * r() * (pb[k] - x[k]) + this.c2 * r() * (this.gb[k] - x[k]); if (v[k] > this.vmax) v[k] = this.vmax; else if (v[k] < -this.vmax) v[k] = -this.vmax; x[k] += v[k]; if (x[k] < 0) x[k] = 0; else if (x[k] >= m) x[k] = m - 1e-6; }
+      const map = this.dec(x), ev = this.ev(map);
+      if (ev.mk < this.pbf[i]) { this.pbf[i] = ev.mk; this.pb[i] = x.slice(); }
+      if (ev.mk < this.gbf) { this.gbf = ev.mk; this.gb = x.slice(); this.gm = map; this.ge = ev; }
+    }
+    for (let s = 0; s < this.hcSteps && this.fe < this.feMax; s++) {
+      const end = this.ge.end; let b = 0; for (let k = 1; k < m; k++) if (end[k] > end[b]) b = k;
+      const on = []; for (let j = 0; j < n; j++) if (this.gm[j] === b) on.push(j);
+      const t = on.length ? on[Math.floor(r() * on.length)] : Math.floor(r() * n); let tg;
+      if (r() < .5) { let best = Infinity; for (let k = 0; k < m; k++) { if (k === b) continue; const l = this.ge.work[k] / VMS[k].cap; if (l < best) { best = l; tg = k; } } } else tg = Math.floor(r() * m);
+      if (tg === this.gm[t]) tg = (tg + 1 + Math.floor(r() * (m - 1))) % m;
+      const c = this.gm.slice(); c[t] = tg; const ev = this.ev(c);
+      if (ev.mk < this.gbf) { this.gbf = ev.mk; this.gm = c; this.ge = ev; this.gb[t] = tg + .5; this.accepted++; }
+    }
+    this.it++; this.hist.push([this.fe, this.gbf]);
+  }
+}
+const raceG = group(W.race);
+const DCX = { HPSO: -12.5, PSOHC: 12.5 };
+const dc = {};
+for (const a of ["HPSO", "PSOHC"]) {
+  const g = new THREE.Group(); g.position.x = DCX[a]; raceG.add(g);
+  const color = a === "HPSO" ? COL.hpso : COL.psohc;
+  const base = new THREE.Mesh(new THREE.BoxGeometry(14, .6, 12), std(0x171b24)); base.position.y = .3; base.receiveShadow = true; g.add(base);
+  const rim = new THREE.LineSegments(new THREE.EdgesGeometry(base.geometry), new THREE.LineBasicMaterial({ color })); base.add(rim);
+  const towers = VMS.map((vm, k) => {
+    const wdt = vm.type === "L" ? 2.0 : vm.type === "M" ? 1.6 : 1.25;
+    const t = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), std(color, { emissive: 0x000000 }));
+    const c = k % 5, r = Math.floor(k / 5); t.position.set((c - 2) * 2.55, .6 + .5, (r - 1.5) * 2.55); t.scale.set(wdt, 1, wdt); t.castShadow = true;
+    t.add(new THREE.LineSegments(new THREE.EdgesGeometry(t.geometry), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .25 })));
+    t.userData.h = 1; t.userData.th = 1; t.userData.vm = k; g.add(t); return t;
+  });
+  const plane = hPlane(14, 12, COL.red, .12); plane.position.y = 2; g.add(plane);
+  const crown = new THREE.Group();
+  const cr = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.0, 1.1, 6, 1, true), std(COL.yellow, { metalness: .8, roughness: .25, emissive: 0x553300, side: THREE.DoubleSide }));
+  crown.add(cr); for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(.22, .6, 8), cr.material); const a2 = i / 6 * Math.PI * 2; sp.position.set(Math.cos(a2) * 1.2, .8, Math.sin(a2) * 1.2); crown.add(sp); }
+  crown.visible = false; g.add(crown);
+  dc[a] = { g, towers, plane, color, crown,
+    title: label("race", `<span style="color:var(--${a.toLowerCase()})">${NAME[a]}</span>`, "big", at(g, V3(0, .2, 7.3))),
+    mk: label("race", "", "tag", at(plane, V3(7.2, 0, 0))) };
+}
+const race = { n: 1000, seed: 7, playing: false, sw: null, scale: 1, acc: 0, speed: 70, idle: true, finished: false };
+function raceSetup() {
+  const T = loadW(race.n);
+  race.sw = { HPSO: new Swarm({ T, seed: race.seed, mode: "HPSO", seedFrac: .5 }), PSOHC: new Swarm({ T, seed: race.seed, mode: "PSOHC", hc: 10 }) };
+  race.scale = 9 / Math.max(race.sw.HPSO.gbf, race.sw.PSOHC.gbf); race.playing = false; race.idle = false; race.finished = false;
+  for (const a in dc) dc[a].crown.visible = false;
+  raceTargets(); raceHud(); raceCtl();
+}
+function raceTargets() {
+  for (const a of ["HPSO", "PSOHC"]) {
+    const s = race.sw[a], d = dc[a]; let b = 0; s.ge.end.forEach((e, k) => { if (e > s.ge.end[b]) b = k; });
+    d.towers.forEach((t, k) => { t.userData.th = Math.max(.05, s.ge.end[k] * race.scale); t.material.emissive.setHex(k === b ? 0x8a1c1c : 0); });
+    d.plane.userData.ty = .6 + s.gbf * race.scale;
+    d.mk.set(`<span style="color:var(--red)">makespan ${fmt(s.gbf, 0)} s</span> <small>FE ${s.fe}</small>`);
+  }
+}
+function raceHud() {
+  if (!race.sw) return; const S = race.sw;
+  const w = S.HPSO.gbf <= S.PSOHC.gbf ? "HPSO" : "PSOHC", l = w === "HPSO" ? "PSOHC" : "HPSO", gap = (S[l].gbf - S[w].gbf) / S[l].gbf * 100;
+  $("#hud").innerHTML = `<div class="hudt">konvergensi live · makespan gBest vs FE · N = ${fmt(race.n)}</div><canvas id="hc1"></canvas>
+  <div class="legend"><span><i style="background:var(--hpso)"></i>H-PSO ${fmt(S.HPSO.gbf, 0)} s</span><span><i style="background:var(--psohc)"></i>PSO-HC ${fmt(S.PSOHC.gbf, 0)} s</span></div>
+  <div class="kpis"><div class="kpi"><div class="k">memimpin</div><div class="v" style="color:var(--${w.toLowerCase()})">${NAME[w]}</div><div class="u">selisih ${fmt(gap, 1)}%</div></div><div class="kpi"><div class="k">HC diterima</div><div class="v">${S.PSOHC.accepted}</div><div class="u">dari ${S.PSOHC.it * 10} percobaan</div></div></div>
+  ${race.finished ? `<div class="hudt" style="color:var(--yellow)">🏆 ${NAME[w]} menang di N = ${fmt(race.n)}</div>` : ""}`;
+  chart($("#hc1"), [{ color: "#4dabf7", pts: S.HPSO.hist }, { color: "#ff922b", pts: S.PSOHC.hist }], { x0: 0, x1: 3000, yf: v => fmt(v) });
+}
+function raceCtl() { const b = $("#rPlay"); if (b) b.textContent = race.playing ? "❚❚ Jeda" : (race.finished ? "↻ Ulangi" : "▶ Balapan!"); }
+function raceTick(dt) {
+  for (const a in dc) { const d = dc[a]; d.towers.forEach((t, k) => { const th = race.idle ? 2 + 2.5 * (1 + Math.sin(performance.now() / 700 + k * .9 + (a === "HPSO" ? 0 : 2))) : t.userData.th; t.scale.y += (th - t.scale.y) * Math.min(1, dt * 6); t.position.y = .6 + t.scale.y / 2; });
+    d.plane.visible = !race.idle; d.mk.on = !race.idle; if (!race.idle) d.plane.position.y += (d.plane.userData.ty - d.plane.position.y) * Math.min(1, dt * 6);
+    if (d.crown.visible) { d.crown.rotation.y += dt * 1.2; d.crown.position.y = d.plane.position.y + 2.4 + Math.sin(performance.now() / 400) * .25; } }
+  if (!race.playing || !race.sw) return;
+  race.acc += dt * 1000; if (race.acc < race.speed) return; race.acc = 0;
+  const S = race.sw; S.HPSO.step(); S.PSOHC.step(); raceTargets(); raceHud();
+  if (S.HPSO.done && S.PSOHC.done) { race.playing = false; race.finished = true; const w = S.HPSO.gbf <= S.PSOHC.gbf ? "HPSO" : "PSOHC"; dc[w].crown.visible = true; burst(dc[w].g.localToWorld(V3(0, 10, 0)), dc[w].color); raceHud(); raceCtl(); }
+}
+
+/* =====================================================================
+   WORLD 4: hasil CloudSim — bar 3D per ukuran N
+   ===================================================================== */
+const barsG = group(W.bars);
+const SIZES = D.sizes, SUM = D.summary;
+const get = (a, n, k) => SUM[a] && SUM[a][n] ? SUM[a][n][k] : null;
+const bars = { HPSO: [], PSOHC: [], marks: [], metric: "makespan_s", mode: "rel" };
+const BX = i => (i - (SIZES.length - 1) / 2) * 1.7;
+for (const a of ["HPSO", "PSOHC"]) SIZES.forEach((n, i) => {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), std(a === "HPSO" ? COL.hpso : COL.psohc, { emissive: 0 }));
+  b.position.set(BX(i), .5, a === "HPSO" ? 1.1 : -1.1); b.scale.set(1.15, 1, 1.15); b.castShadow = true; b.userData = { a, n, th: 1 }; barsG.add(b); bars[a].push(b);
+});
+SIZES.forEach((n, i) => { label("bars", `<small>N=</small>${fmt(n)}`, "mono", v => barsG.localToWorld(v.set(BX(i), -.1, 3.2)));
+  const mk = new THREE.Mesh(new THREE.OctahedronGeometry(.3), std(COL.yellow, { emissive: COL.yellow, emissiveIntensity: .7 })); mk.userData.ty = 1; barsG.add(mk); bars.marks.push(mk); });
+label("bars", '<span class="hpso">■ H-PSO</span>', "tag", v => barsG.localToWorld(v.set(BX(SIZES.length - 1) + 2.8, .3, 1.1)));
+label("bars", '<span class="psohc">■ PSO-HC</span>', "tag", v => barsG.localToWorld(v.set(BX(SIZES.length - 1) + 2.8, .3, -1.1)));
+const barTitle = label("bars", "", "tag", v => barsG.localToWorld(v.set(0, 10.5, 0)));
+const barBase = new THREE.Mesh(new THREE.BoxGeometry(SIZES.length * 1.7 + 2, .2, 5.6), std(0x171b24)); barBase.position.y = -.1; barBase.receiveShadow = true; barsG.add(barBase);
+const METRICS = { makespan_s: ["Makespan", "s", false, 0], energy_Wh: ["Energi", "Wh", false, 0], success_rate_pct: ["Success rate", "%", true, 1], cpu_util_pct: ["Utilisasi CPU", "%", true, 1], sched_time_ms: ["Waktu komputasi", "ms", false, 0] };
+function setBars() {
+  const [nm, u, higher] = METRICS[bars.metric];
+  const all = SIZES.flatMap(n => [get("HPSO", n, bars.metric), get("PSOHC", n, bars.metric)]).filter(v => v > 0);
+  const lo = Math.log10(Math.min(...all)), hi = Math.log10(Math.max(...all));
+  SIZES.forEach((n, i) => {
+    const h = get("HPSO", n, bars.metric), c = get("PSOHC", n, bars.metric), mx = Math.max(h, c);
+    const H = v => bars.mode === "rel" ? 8 * v / mx : .4 + 8 * (Math.log10(Math.max(v, 1e-9)) - lo) / (hi - lo || 1);
+    bars.HPSO[i].userData.th = Math.max(.05, H(h)); bars.PSOHC[i].userData.th = Math.max(.05, H(c));
+    const hw = higher ? h >= c : h <= c, win = Math.abs(h - c) / mx < .005 ? null : hw ? "HPSO" : "PSOHC";
+    const m = bars.marks[i]; m.visible = !!win; if (win) { m.position.x = BX(i); m.position.z = win === "HPSO" ? 1.1 : -1.1; m.userData.ty = (win === "HPSO" ? bars.HPSO[i] : bars.PSOHC[i]).userData.th + .8; }
+  });
+  barTitle.set(`${nm} (${u}) · ${bars.mode === "rel" ? "tinggi relatif per N" : "skala log"} · ${higher ? "lebih tinggi lebih baik" : "lebih rendah lebih baik"} · <span class="y">◆ = menang di N itu</span>`);
+}
+function barsTick(dt) {
+  for (const a of ["HPSO", "PSOHC"]) bars[a].forEach(b => { b.scale.y += (b.userData.th - b.scale.y) * Math.min(1, dt * 5); b.position.y = b.scale.y / 2; });
+  bars.marks.forEach((m, i) => { m.rotation.y += dt * 2; m.position.y += (m.userData.ty - m.position.y) * Math.min(1, dt * 5); });
+}
+
+/* =====================================================================
+   WORLD 5: podium pemenang
+   ===================================================================== */
+const podG = group(W.podium);
+function hybridScore(a) { let s = 0, c = 0; for (const n of SIZES) { const v = get(a, n, "makespan_s"), o = get(a === "HPSO" ? "PSOHC" : "HPSO", n, "makespan_s"); s += Math.log(v / o); c++; } return s / c; }
+const WIN = hybridScore("HPSO") <= 0 ? "HPSO" : "PSOHC", LOSE = WIN === "HPSO" ? "PSOHC" : "HPSO";
+const pod1 = new THREE.Mesh(new THREE.BoxGeometry(6, 3.4, 5), std(0x1d2330)); pod1.position.set(-3.2, 1.7, 0); pod1.castShadow = pod1.receiveShadow = true;
+const pod2 = new THREE.Mesh(new THREE.BoxGeometry(6, 2, 5), std(0x1d2330)); pod2.position.set(3.2, 1, 0); pod2.castShadow = pod2.receiveShadow = true;
+podG.add(pod1, pod2);
+pod1.add(new THREE.LineSegments(new THREE.EdgesGeometry(pod1.geometry), new THREE.LineBasicMaterial({ color: WIN === "HPSO" ? COL.hpso : COL.psohc })));
+pod2.add(new THREE.LineSegments(new THREE.EdgesGeometry(pod2.geometry), new THREE.LineBasicMaterial({ color: LOSE === "HPSO" ? COL.hpso : COL.psohc })));
+const trophy = new THREE.Group();
+(function () {
+  const gold = std(COL.yellow, { metalness: .85, roughness: .22, emissive: 0x442800 });
+  const prof = [[0, 0], [1.1, 0], [1.1, .25], [.35, .45], [.25, 1.3], [.5, 1.6], [1.25, 2.1], [1.45, 3.3], [1.3, 3.3], [1.1, 2.3], [.4, 1.8], [0, 1.8]].map(p => new THREE.Vector2(p[0], p[1]));
+  const cup = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), gold); cup.castShadow = true; trophy.add(cup);
+  for (const s of [-1, 1]) { const h = new THREE.Mesh(new THREE.TorusGeometry(.55, .1, 10, 24, Math.PI), gold); h.position.set(s * 1.45, 2.6, 0); h.rotation.z = s > 0 ? -Math.PI / 2 : Math.PI / 2; trophy.add(h); }
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(.45), std(0xffffff, { emissive: 0xffe066, emissiveIntensity: 1 })); star.position.y = 4.1; trophy.add(star);
+})();
+trophy.position.set(-3.2, 3.4, 0); podG.add(trophy);
+const spot = new THREE.SpotLight(0xfff3bf, 2.2, 40, .5, .6); spot.position.set(-3.2, 16, 6); spot.target = trophy; podG.add(spot);
+label("podium", `<span style="color:var(--${WIN.toLowerCase()})">#1 ${NAME[WIN]}</span>`, "big", v => podG.localToWorld(v.set(-3.2, 1.2, 2.7)));
+label("podium", `<span style="color:var(--${LOSE.toLowerCase()})">#2 ${NAME[LOSE]}</span>`, "big", v => podG.localToWorld(v.set(3.2, .7, 2.7)));
+
+/* confetti */
+const confetti = [];
+function burst(pos, color) {
+  const n = 160, geo = new THREE.BufferGeometry(), p = new Float32Array(n * 3), vel = [], cols = new Float32Array(n * 3), c = new THREE.Color();
+  const pal = [COL.yellow, color, 0xffffff, COL.green];
+  for (let i = 0; i < n; i++) { p.set([pos.x, pos.y, pos.z], i * 3); vel.push(V3((Math.random() - .5) * 14, Math.random() * 10 + 2, (Math.random() - .5) * 14)); c.setHex(pal[i % 4]); cols.set([c.r, c.g, c.b], i * 3); }
+  geo.setAttribute("position", new THREE.BufferAttribute(p, 3)); geo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: .35, vertexColors: true, transparent: true }));
+  scene.add(pts); confetti.push({ pts, vel, life: 3.2 });
+}
+function confettiTick(dt) {
+  for (let i = confetti.length - 1; i >= 0; i--) { const c = confetti[i], a = c.pts.geometry.attributes.position; c.life -= dt;
+    c.vel.forEach((v, k) => { v.y -= 12 * dt; a.setXYZ(k, a.getX(k) + v.x * dt, Math.max(.05, a.getY(k) + v.y * dt), a.getZ(k) + v.z * dt); }); a.needsUpdate = true;
+    c.pts.material.opacity = Math.min(1, c.life); if (c.life <= 0) { scene.remove(c.pts); confetti.splice(i, 1); } }
+}
+
+/* ================= picking: click & hover ================= */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pick(e, objs) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.intersectObjects(objs, false)[0]; }
+const tip = $("#tip");
+function hover(e) {
+  if (CH[cur].id === "bars") {
+    const hit = pick(e, [...bars.HPSO, ...bars.PSOHC]);
+    if (hit) { const { n } = hit.object.userData, [nm, u, higher, d] = METRICS[bars.metric], h = get("HPSO", n, bars.metric), c = get("PSOHC", n, bars.metric);
+      const diff = (c - h) / Math.max(h, c) * 100 * (higher ? -1 : 1);
+      tip.innerHTML = `<b>N = ${fmt(n)}</b> · ${nm}<br><span class="hpso">■</span> H-PSO: <b>${fmt(h, d)} ${u}</b><br><span class="psohc">■</span> PSO-HC: <b>${fmt(c, d)} ${u}</b><br>${Math.abs(diff) < .5 ? "praktis seri" : (diff > 0 ? "H-PSO" : "PSO-HC") + " lebih baik " + fmt(Math.abs(diff), 1) + "%"}`;
+      tip.style.display = "block"; tip.style.left = e.clientX + 14 + "px"; tip.style.top = e.clientY + 14 + "px"; return; }
+  }
+  if (CH[cur].id === "problem") { const hit = pick(e, toy.blocks); canvas.style.cursor = hit ? "pointer" : ""; }
+  tip.style.display = "none";
+}
+function click(e) {
+  if (CH[cur].id === "problem" && !toy.busy) {
+    const hit = pick(e, toy.blocks); if (!hit) return; const j = hit.object.userData.task;
+    const k = toy.stacks.findIndex(s => s.includes(j)); toy.stacks[k] = toy.stacks[k].filter(x => x !== j); toy.stacks[(k + 1) % 3].push(j);
+    toyLayout(.7, j); problemStats();
+  }
+}
+
+/* ================= chapters ================= */
+const lastMk = () => toyMk();
+function problemStats() { const el = $("#pStat"); if (el) el.innerHTML = `<div class="kpi"><div class="k">makespan</div><div class="v" style="color:var(--red)">${fmt(toyMk(), 2)} s</div><div class="u">VM paling lambat</div></div><div class="kpi"><div class="k">batas ideal</div><div class="v" style="color:var(--teal)">${fmt(LC_T, 2)} s</div><div class="u">jika beban rata sempurna</div></div>`; }
+let lcI = 0, hcR, hcLog = [], hcTried = 0, hcAcc = 0;
+function lcLogHtml() {
+  return LC_STEPS.slice(0, lcI).map((s, i) => `${i + 1}. <b>T${s.j + 1}</b> (${fmt(s.len)} MI): ` + s.checks.map(c => `VM${c.k + 1} ${c.ok ? '<span class="ok">muat</span>' : '<span class="no">penuh</span>'}`).join(" → ") + (s.fb ? ' → <span class="no">tak ada yang muat</span>, fallback MCT' : "") + ` ⇒ <span class="ok">VM${s.ch + 1}</span>`).join("<br>") || "Klik <b>Langkah</b>. Task terbesar keluar dari antrean lebih dulu.";
+}
+async function lcStep() {
+  if (toy.busy || lcI >= LC_STEPS.length) return; toy.busy = true;
+  const s = LC_STEPS[lcI++]; toy.stacks[s.ch].push(s.j); toyLayout(.9, s.j);
+  s.checks.forEach(c => { if (!c.ok) flashPlat(c.k, 0x6b1515); }); setTimeout(() => flashPlat(s.ch, 0x1d5e2a), 500);
+  $("#lcLog").innerHTML = lcLogHtml(); $("#lcLog").scrollTop = 1e6;
+  await wait(950); toy.busy = false;
+  if (lcI === LC_STEPS.length) $("#lcRes").innerHTML = `Selesai: makespan <b style="color:var(--red)">${fmt(toyMk(), 2)} s</b>, hanya ${fmt((toyMk() / LC_T - 1) * 100, 1)}% di atas batas ideal ${fmt(LC_T, 1)} s. Jadwal ini menjadi <b>partikel #0</b> H-PSO.`;
+}
+async function hcStep() {
+  if (toy.busy) return; toy.busy = true;
+  const l = toyLoads(), b = l.indexOf(Math.max(...l)), st = toy.stacks[b];
+  const idx = Math.floor(hcR() * st.length), j = st[idx];
+  let tg; if (hcR() < .5) { let best = Infinity; l.forEach((v, k) => { if (k !== b && v < best) { best = v; tg = k; } }); } else tg = Math.floor(hcR() * 3);
+  if (tg === b) tg = (b + 1 + Math.floor(hcR() * 2)) % 3;
+  const before = toyMk(); toy.stacks[b] = st.filter(x => x !== j); toy.stacks[tg].push(j); toyLayout(.8, j); hcTried++;
+  await wait(900); const after = toyMk(), ok = after < before - 1e-9;
+  if (ok) { hcAcc++; flashPlat(tg, 0x1d5e2a); }
+  else { flashPlat(tg, 0x6b1515); await wait(350); toy.stacks[tg] = toy.stacks[tg].filter(x => x !== j); toy.stacks[b].splice(idx, 0, j); toyLayout(.7, j); await wait(750); }
+  hcLog.push(`${hcTried}. bottleneck <b>VM${b + 1}</b>: T${j + 1} → VM${tg + 1} · ${fmt(before, 2)} → ${fmt(after, 2)} s ${ok ? '<span class="ok">✓ terima</span>' : '<span class="no">✗ tolak, kembalikan</span>'}`);
+  $("#hcLog").innerHTML = hcLog.join("<br>"); $("#hcLog").scrollTop = 1e6;
+  $("#hcStat").innerHTML = `<div class="kpi"><div class="k">makespan gBest</div><div class="v" style="color:var(--red)">${fmt(toyMk(), 2)} s</div></div><div class="kpi"><div class="k">diterima / dicoba</div><div class="v">${hcAcc} / ${hcTried}</div></div>`;
+  toy.busy = false;
+}
+function hcInit() { hcR = mulberry32(11); hcLog = []; hcTried = hcAcc = 0; placeMap([0, 0, 1, 0, 2, 1, 0, 1, 2, 0]); showBottleneck = true; toyLayout(.8); }
+
+const avgImp = (a, b, lo = 0, hi = 1e9) => { const ns = SIZES.filter(n => n >= lo && n <= hi); return ns.reduce((s, n) => s + (get(b, n, "makespan_s") - get(a, n, "makespan_s")) / get(b, n, "makespan_s") * 100, 0) / ns.length; };
+const WL = D.wil;
+const pTxt = p => p < 1e-4 ? "&lt; 0,0001" : fmt(p, 4);
+
+const CH = [
+  { id: "intro", nav: "Pembuka", world: "race", cam: { t: V3(0, 4, 72), theta: .55, phi: 1.05, r: 58 }, kick: "Tugas minggu 13–14 · Kelompok 3",
+    title: "Dua hybrid PSO, <em>satu pemenang</em>.",
+    body: () => `<p>Penjadwalan task di cloud: <b>N task</b> harus dibagi ke <b>20 VM</b> supaya semuanya selesai secepat mungkin. Kami membandingkan dua algoritma <b>hybrid</b> yang sama-sama memakai inti PSO, lalu mengujinya di <b>CloudSim Plus</b> dengan dataset minggu 3.</p>
+      <div class="papers">
+        <div class="paper"><h4 class="hpso">H-PSO · heuristic seeding</h4><div class="ref" style="margin:4px 0 0">Barut, C. &amp; Fırıldak, K. (2025). Hybrid Heuristic and Particle Swarm Optimization Approach to Cloud Task Scheduling. <i>DUJE</i> 16(3), 549–558. <a href="https://doi.org/10.24012/dumf.1662221" target="_blank">doi:10.24012/dumf.1662221</a></div></div>
+        <div class="paper"><h4 class="psohc">PSO-HC · PSO + Hill Climbing</h4><div class="ref" style="margin:4px 0 0">Dordaie, N. &amp; Navimipour, N. J. (2018). A hybrid particle swarm optimization and hill climbing algorithm for task scheduling in the cloud environments. <i>ICT Express</i> 4(4), 199–202. <a href="https://doi.org/10.1016/j.icte.2017.08.001" target="_blank">doi:10.1016/j.icte.2017.08.001</a></div></div>
+      </div>
+      <p class="team" style="font-family:var(--sans);font-size:12.5px">Zein Muhammad Hasan 5027241035 · Ahmad Rafi Fadhillah Dwiputra 5027241068 · Naruna Vicranthyo Putra Gangga 5027241105 · Paundra Pujo Darmawan 5027241008 · Hansen Chang 5027241028</p>
+      <div class="ctl"><button class="btn pri" onclick="go(1)">Mulai jelajah →</button></div>`,
+    enter() { race.idle = true; race.playing = false; for (const a in dc) dc[a].crown.visible = false; $("#hud").classList.add("hide"); autoSpin = .05; },
+    exit() { autoSpin = 0; } },
+
+  { id: "problem", nav: "Masalah", world: "toy", cam: { t: V3(0, 3.5, 0), theta: .5, phi: 1.08, r: 33 }, kick: "Bab 1 · Masalah penjadwalan",
+    title: "Setiap balok adalah <em>task</em>.",
+    body: () => `<p>Contoh kecil: <b>10 task</b> dibagi ke <b>3 VM</b> dengan kecepatan berbeda. Tinggi balok = <b>durasi</b> task di VM itu (panjang MI ÷ MIPS), sehingga balok yang sama tampak lebih pendek di VM yang cepat.</p>
+      <p><span style="color:var(--red)">Bidang merah</span> = <b>makespan</b>, yaitu saat VM terakhir selesai. Tujuan kita: <b>menurunkan bidang merah</b>. <span style="color:var(--teal)">Bidang tosca</span> = batas ideal jika beban rata sempurna.</p>
+      <div class="kpis" id="pStat"></div>
+      <div class="ctl"><button class="btn pri" id="bRand">🎲 Acak jadwal</button><span style="font-size:13px;color:var(--muted)">atau <b>klik balok</b> untuk memindahkannya ke VM berikutnya</span></div>
+      <p>Untuk 10 task sudah ada 3<sup>10</sup> = 59.049 jadwal. Dataset kita punya 100–10.000 task dan 20 VM, berarti hingga <b>20<sup>10.000</sup></b> kemungkinan. Karena itu dipakai <b>metaheuristik</b> yang dibantu heuristik.</p>`,
+    enter() { showBottleneck = false; mkPlane.visible = true; idealPlane.visible = true; quota.forEach(q => q.visible = false); seedLbl.on = false;
+      const r = mulberry32(5); placeMap(TOY.T.map(() => Math.floor(r() * 3))); toyLayout(.9); problemStats();
+      $("#bRand").onclick = () => { if (toy.busy) return; placeMap(TOY.T.map(() => Math.floor(Math.random() * 3))); toyLayout(.9); problemStats(); }; } },
+
+  { id: "pso", nav: "Inti PSO", world: "land", cam: { t: V3(0, 1.5, -72), theta: .35, phi: .82, r: 40 }, kick: "Bab 2 · Fondasi bersama kedua hybrid",
+    title: "PSO: kawanan yang <em>saling belajar</em>.",
+    body: () => `<p>Bayangkan setiap titik di permukaan ini adalah satu jadwal. Tinggi permukaan = <b>fitness</b> (makin rendah makin baik). Ruang aslinya berdimensi N, jadi ini <b>metafora 2D</b>.</p>
+      <p>Setiap bola adalah <b>partikel</b> (satu kandidat jadwal). Ia bergerak dipengaruhi oleh:</p>
+      <div class="formula">v ← w·v + c₁r₁(pBest − x) + c₂r₂(gBest − x)<br>x ← x + v &nbsp;&nbsp; VM = ⌊x⌋</div>
+      <ol><li><b>inersia</b> (arah sebelumnya),</li><li><b>pBest</b>, posisi terbaik yang pernah ia temukan,</li><li><b>gBest</b>, terbaik se-kawanan (<span class="y">tiang cahaya</span>).</li></ol>
+      <p>Masalahnya: dengan start <b>acak</b>, kawanan bisa tertarik ke <span class="no">jebakan lokal</span> sebelum menemukan <span class="ok">optimum global</span>. Coba seed 3 (terjebak) lalu seed 2 (lolos).</p>
+      <div class="ctl"><button class="btn pri" id="lPlay">▶ Jalankan</button><button class="btn" id="lStep">Langkah</button><button class="btn" id="lReset">↺ Reset</button><label class="sl">seed <input type="number" id="lSeed" value="3" min="1"></label></div>`,
+    enter() { seedLbl.on = false; seedMark.visible = false; const mk = () => landReset([{ name: "PSO (acak)", color: 0xdee2e6, seed: +$("#lSeed").value }]); mk(); bindLand(mk); $("#hud").classList.remove("hide"); } },
+
+  { id: "lc", nav: "H-PSO ① Heuristik", world: "toy", cam: { t: V3(0, 3, 2.5), theta: .32, phi: 1.05, r: 34 }, kick: "Bab 3 · Hybrid 1 · H-PSO · Barut & Fırıldak (2025)",
+    title: "Heuristik <em>Load Coefficient</em>.",
+    body: () => `<p>Sebelum PSO berjalan, H-PSO membuat satu jadwal yang <b>sudah seimbang</b> dengan Algoritma 2 dari paper:</p>
+      <div class="formula">LC = Σ panjang task / Σ kapasitas VM = ${fmt(LC_T, 1)} s<br>kuota LD<sub>k</sub> = V<sub>k</sub> × LC</div>
+      <p>Di 3D, kuota tiap VM tampak sebagai <span style="color:var(--teal)">kotak garis tosca</span>. Tingginya sama karena kuota dihitung sebanding kecepatan VM. Aturannya:</p>
+      <ol><li>ambil task <b>terbesar</b> dari antrean,</li><li>masukkan ke VM pertama (tercepat dulu) yang kotaknya <b>masih muat</b>,</li><li>jika tidak ada yang muat, pilih VM dengan <b>waktu selesai terkecil</b> (MCT).</li></ol>
+      <div class="ctl"><button class="btn pri" id="bLc">Langkah ▶</button><button class="btn" id="bLcAll">Jalankan semua</button><button class="btn" id="bLcReset">↺ Reset</button></div>
+      <div class="log" id="lcLog"></div><p id="lcRes" style="margin-top:10px"></p>`,
+    enter() { showBottleneck = false; quota.forEach(q => q.visible = true); idealPlane.visible = true; lcI = 0; placeMap(TOY.T.map(() => -1)); toyLayout(.9);
+      $("#lcLog").innerHTML = lcLogHtml();
+      $("#bLc").onclick = lcStep; $("#bLcAll").onclick = async () => { while (lcI < LC_STEPS.length) { await lcStep(); } };
+      $("#bLcReset").onclick = () => { if (toy.busy) return; lcI = 0; placeMap(TOY.T.map(() => -1)); toyLayout(.8); $("#lcLog").innerHTML = lcLogHtml(); $("#lcRes").innerHTML = ""; }; },
+    exit() { quota.forEach(q => q.visible = false); } },
+
+  { id: "seed", nav: "H-PSO ② Seeding", world: "land", cam: { t: V3(1, 1.5, -72.5), theta: .55, phi: .82, r: 38 }, kick: "Bab 4 · Hybrid 1 · H-PSO",
+    title: "Menyemai kawanan di <em>tempat yang tepat</em>.",
+    body: () => `<p>Jadwal heuristik (<span class="y">◆ kuning</span>) dipakai untuk menyemai <b>populasi awal</b>:</p>
+      <ol><li>partikel #0 = jadwal LC persis,</li><li>sebagian partikel = LC + sedikit acak (10% task),</li><li>sisanya acak untuk menjaga <b>diversitas</b>.</li></ol>
+      <p>Setelah itu rumus PSO <b>tidak diubah sama sekali</b>. Bandingkan <span class="hpso">kawanan H-PSO</span> dengan kawanan bayangan <span style="color:#adb5bd">tanpa seeding</span>.</p>
+      <label class="sl">seed <input type="number" id="lSeed" value="3" min="1"></label>
+      <label class="sl">porsi seeding <input type="range" id="sFrac" min="0" max="100" step="10" value="50"><output id="sFracO">50%</output></label>
+      <div class="ctl"><button class="btn pri" id="lPlay">▶ Jalankan</button><button class="btn" id="lStep">Langkah</button><button class="btn" id="lReset">↺ Reset</button></div>
+      <p style="font-size:13px;color:var(--muted)">Lihat kurva di kanan: garis biru sudah rendah <b>sejak iterasi 0</b>.</p>`,
+    enter() { seedLbl.on = true; seedMark.visible = true;
+      const mk = () => landReset([{ name: "tanpa seeding", color: 0xadb5bd, seed: +$("#lSeed").value, ghost: true }, { name: "H-PSO", color: COL.hpso, seed: +$("#lSeed").value, seedFrac: +$("#sFrac").value / 100 }]);
+      mk(); bindLand(mk); $("#sFrac").oninput = () => { $("#sFracO").textContent = $("#sFrac").value + "%"; mk(); }; $("#hud").classList.remove("hide"); },
+    exit() { seedLbl.on = false; seedMark.visible = false; } },
+
+  { id: "hc", nav: "PSO-HC ① Hill climbing", world: "toy", cam: { t: V3(0, 4, 0), theta: -.35, phi: 1.05, r: 34 }, kick: "Bab 5 · Hybrid 2 · PSO-HC · Dordaie & Navimipour (2018)",
+    title: "Hill climbing pada <em>gBest</em>.",
+    body: () => `<p>PSO-HC mulai dari kawanan acak. Di setiap iterasi, setelah PSO bergerak, <b>gBest dipoles</b> dengan hill climbing:</p>
+      <ol><li>cari <span class="no">VM bottleneck</span>, yaitu VM yang selesai paling akhir,</li><li>pindahkan <b>1 task</b> darinya ke VM paling ringan (50%) atau VM acak (50%),</li><li><b>terima hanya jika makespan turun</b>. Jika tidak, task dikembalikan.</li></ol>
+      <p>Di bawah ini, gBest awal masih buruk (VM1 kelebihan beban). Coba satu tetangga per klik.</p>
+      <div class="ctl"><button class="btn pri" id="bHc">Coba tetangga ▶</button><button class="btn" id="bHc10">Auto ×8</button><button class="btn" id="bHcReset">↺ Reset</button></div>
+      <div class="kpis" id="hcStat"></div><div class="log" id="hcLog">Belum ada langkah.</div>`,
+    enter() { quota.forEach(q => q.visible = false); idealPlane.visible = true; hcInit(); $("#hcStat").innerHTML = "";
+      $("#bHc").onclick = hcStep; $("#bHc10").onclick = async () => { for (let i = 0; i < 8; i++) await hcStep(); };
+      $("#bHcReset").onclick = () => { if (toy.busy) return; hcInit(); $("#hcLog").innerHTML = "Belum ada langkah."; $("#hcStat").innerHTML = ""; }; },
+    exit() { showBottleneck = false; bottleneckGlow(); } },
+
+  { id: "hcland", nav: "PSO-HC ② Di ruang solusi", world: "land", cam: { t: V3(0, 1.5, -72), theta: -.45, phi: .82, r: 38 }, kick: "Bab 6 · Hybrid 2 · PSO-HC",
+    title: "Kawanan menjelajah, <em>HC memoles</em>.",
+    body: () => `<p>Setiap iterasi PSO-HC: 30 partikel bergerak (30 FE), lalu gBest mencoba <b>k tetangga</b> di sekitarnya (k FE). Titik <span class="ok">hijau</span> = tetangga lebih baik dan diterima, titik <span class="no">merah</span> = ditolak.</p>
+      <p>Perpindahan yang diterima ditulis kembali ke gBest, sehingga seluruh kawanan ikut tertarik ke solusi yang sudah dipoles.</p>
+      <label class="sl">seed <input type="number" id="lSeed" value="4" min="1"></label>
+      <label class="sl">tetangga per iterasi <input type="range" id="hK" min="1" max="20" value="8"><output id="hKO">8</output></label>
+      <div class="ctl"><button class="btn pri" id="lPlay">▶ Jalankan</button><button class="btn" id="lStep">Langkah</button><button class="btn" id="lReset">↺ Reset</button></div>
+      <p style="font-size:13px;color:var(--muted)">Seed 4: tanpa HC kawanan terjebak, sedangkan HC berhasil merangkak keluar ke optimum. Seed 3: kawanan berada di lembah yang salah dan HC hanya <b>memoles jebakan</b>, karena langkahnya lokal.</p>
+      <p style="font-size:13px;color:var(--muted)"><b>Harga yang dibayar:</b> setiap tetangga memakai 1 FE. Dengan anggaran tetap 3.000 FE, iterasi PSO turun dari 99 menjadi 74.</p>`,
+    enter() { const mk = () => landReset([{ name: "tanpa HC", color: 0xadb5bd, seed: +$("#lSeed").value, ghost: true }, { name: "PSO-HC", color: COL.psohc, seed: +$("#lSeed").value, hc: +$("#hK").value }]);
+      mk(); bindLand(mk); $("#hK").oninput = () => { $("#hKO").textContent = $("#hK").value; mk(); }; $("#hud").classList.remove("hide"); } },
+
+  { id: "race", nav: "Balapan live", world: "race", cam: { t: V3(0, 4.5, 72), theta: 0, phi: 1.0, r: 64 }, kick: "Bab 7 · Simulasi live · workload asli wave 1",
+    title: "H-PSO vs PSO-HC, <em>adu langsung</em>.",
+    body: () => `<p>Dua datacenter identik (20 VM: 2 large, 6 medium, 12 small; tebal menara = ukuran VM). <b>Tinggi menara</b> = waktu selesai VM pada gBest saat ini. Menara <span class="no">merah</span> = bottleneck.</p>
+      <p>Keduanya memakai inti PSO, seed, dan anggaran <b>3.000 FE</b> yang sama. Fitness pada demo ini = makespan.</p>
+      <div class="row" style="flex-wrap:wrap;gap:8px"><span style="font-size:13px;color:var(--muted)">jumlah task</span><div class="seg" id="rN"><button data-v="300">300</button><button data-v="1000" class="on">1.000</button><button data-v="2000">2.000</button><button data-v="5000">5.000</button></div></div>
+      <div class="ctl"><label class="sl">seed <input type="number" id="rSeed" value="7"></label><label class="sl">jeda <input type="range" id="rSpd" min="0" max="200" step="10" value="70"></label></div>
+      <div class="ctl"><button class="btn pri" id="rPlay">▶ Balapan!</button><button class="btn" id="rReset">↺ Reset</button></div>
+      <p style="font-size:13px;color:var(--muted)">Coba N = 300 (hampir seri), lalu N = 5.000. PSO-HC kehabisan anggaran sebelum sempat merapikan ribuan task.</p>`,
+    enter() { $("#hud").classList.remove("hide"); raceSetup();
+      $$("#rN button").forEach(b => b.onclick = () => { $$("#rN button").forEach(x => x.classList.remove("on")); b.classList.add("on"); race.n = +b.dataset.v; raceSetup(); });
+      $("#rSeed").onchange = () => { race.seed = +$("#rSeed").value || 1; raceSetup(); }; $("#rSpd").oninput = () => race.speed = +$("#rSpd").value;
+      $("#rPlay").onclick = () => { if (race.finished) raceSetup(); race.playing = !race.playing; raceCtl(); }; $("#rReset").onclick = raceSetup; },
+    exit() { race.playing = false; } },
+
+  { id: "bars", nav: "Hasil CloudSim", world: "bars", cam: { t: V3(88, 3, 0), theta: .18, phi: .98, r: 47 }, kick: `Bab 8 · CloudSim Plus · 32 instance · ${D.runs} run`,
+    title: "Hasil di <em>16 ukuran N</em>.",
+    body: () => `<p>Setiap pasang menara = rata-rata wave 1–3 dan semua seed pada satu ukuran N. <span class="y">◆</span> menandai pemenang di N itu. Arahkan kursor ke menara untuk melihat angka.</p>
+      <div class="seg" id="bM" style="flex-wrap:wrap"><button data-v="makespan_s" class="on">Makespan</button><button data-v="energy_Wh">Energi</button><button data-v="success_rate_pct">Success</button><button data-v="cpu_util_pct">CPU</button><button data-v="sched_time_ms">Waktu</button></div>
+      <div class="ctl"><div class="seg" id="bMode"><button data-v="rel" class="on">Relatif per N</button><button data-v="log">Skala log</button></div></div>
+      <div class="kpis"><div class="kpi"><div class="k">N ≤ 1.000</div><div class="v">${fmt(Math.abs(avgImp("HPSO", "PSOHC", 0, 1000)), 1)}%</div><div class="u">selisih rata-rata, praktis seri</div></div><div class="kpi"><div class="k">N ≥ 2.000</div><div class="v hpso">${fmt(avgImp("HPSO", "PSOHC", 2000), 1)}%</div><div class="u">H-PSO lebih cepat</div></div></div>
+      <p>Pola yang sama dengan balapan: <b>pada N kecil keduanya setara</b>. Begitu N ≥ 2.000, PSO-HC tertinggal jauh, sedangkan H-PSO tetap stabil.</p>`,
+    enter() { $("#hud").classList.remove("hide"); setBars(); convHud("1000");
+      $$("#bM button").forEach(b => b.onclick = () => { $$("#bM button").forEach(x => x.classList.remove("on")); b.classList.add("on"); bars.metric = b.dataset.v; setBars(); });
+      $$("#bMode button").forEach(b => b.onclick = () => { $$("#bMode button").forEach(x => x.classList.remove("on")); b.classList.add("on"); bars.mode = b.dataset.v; setBars(); }); } },
+
+  { id: "win", nav: "Pemenang", world: "podium", cam: { t: V3(-88, 3.6, 0), theta: .15, phi: 1.2, r: 22 }, kick: "Bab 9 · Kesimpulan",
+    title: `<em>${NAME[WIN]}</em> adalah hybrid yang unggul.`,
+    body: () => { const s = D.wil.all, sm = D.wil.small, lg = D.wil.large, e = n => get(WIN, n, "energy_Wh"), el = n => get(LOSE, n, "energy_Wh");
+      const eImp = SIZES.reduce((a, n) => a + (el(n) - e(n)) / el(n) * 100, 0) / SIZES.length;
+      return `<div class="kpis"><div class="kpi"><div class="k">instance menang</div><div class="v hpso">${s.wins}/${s.n}</div><div class="u">Wilcoxon p = ${pTxt(s.p)}</div></div>
+      <div class="kpi"><div class="k">makespan rata-rata</div><div class="v hpso">${fmt(avgImp(WIN, LOSE), 1)}%</div><div class="u">lebih cepat dari ${NAME[LOSE]}</div></div>
+      <div class="kpi"><div class="k">N ≥ 2.000</div><div class="v hpso">${lg.wins}/${lg.n}</div><div class="u">menang, p = ${pTxt(lg.p)}</div></div>
+      <div class="kpi"><div class="k">energi rata-rata</div><div class="v hpso">${fmt(eImp, 1)}%</div><div class="u">lebih hemat</div></div></div>
+      <ol><li><b>N ≤ 1.000: seri.</b> ${NAME[WIN]} menang ${sm.wins}/${sm.n} instance (p = ${pTxt(sm.p)}). Kedua hook sama efektif saat ruang solusi masih kecil.</li>
+      <li><b>N ≥ 2.000: ${NAME[WIN]} dominan.</b> Seeding memberi titik start yang sudah dekat optimum. Hill climbing hanya memindahkan 1 task per FE (sekitar 740 langkah total), tidak cukup untuk ribuan task yang salah tempat.</li>
+      <li><b>Pelajaran:</b> dengan anggaran evaluasi terbatas, <b>titik awal yang cerdas</b> lebih berharga daripada perbaikan lokal kecil.</li>
+      <li><b>Trade-off yang jujur:</b> ${NAME[LOSE]} justru unggul di <b>success rate</b> (ketepatan deadline): ${D.wil.all_success.n - D.wil.all_success.wins}/${D.wil.all_success.n} instance, rata-rata ${fmt(D.wil.all_success.meanB, 1)}% vs ${fmt(D.wil.all_success.meanA, 1)}%. Deadline tidak masuk fitness (0,5·makespan + 0,5·energi), jadi metrik ini tidak dioptimasi oleh keduanya.</li></ol>
+      <div class="ctl"><button class="btn pri" id="bConf">🎉 Rayakan</button><div class="seg" id="cvN"><button data-v="1000" class="on">kurva N=1.000</button><button data-v="5000">N=5.000</button></div></div>`; },
+    enter() { $("#hud").classList.remove("hide"); convHud("1000"); setTimeout(() => burst(podG.localToWorld(V3(-3.2, 8, 0)), WIN === "HPSO" ? COL.hpso : COL.psohc), 1400);
+      $("#bConf").onclick = () => burst(podG.localToWorld(V3(-3.2, 8, 0)), WIN === "HPSO" ? COL.hpso : COL.psohc);
+      $$("#cvN button").forEach(b => b.onclick = () => { $$("#cvN button").forEach(x => x.classList.remove("on")); b.classList.add("on"); convHud(b.dataset.v); }); } }
+];
+
+function convHud(n) {
+  const c = D.conv[n]; if (!c) return;
+  $("#hud").innerHTML = `<div class="hudt">konvergensi CloudSim · wave 1 · N = ${fmt(+n)} · rata-rata seed</div><canvas id="hc1"></canvas>
+    <div class="legend"><span><i style="background:var(--hpso)"></i>H-PSO</span><span><i style="background:var(--psohc)"></i>PSO-HC</span></div>
+    <p style="font-size:12.5px;color:var(--muted);line-height:1.5;margin:8px 0 0">Fitness = 0,5·M/M<sub>OLB</sub> + 0,5·E/E<sub>OLB</sub> (lebih kecil lebih baik). H-PSO sudah rendah sejak FE 30, sedangkan PSO-HC turun curam ${+n >= 2000 ? "tetapi anggaran 3.000 FE habis jauh sebelum menyusul" : "dan baru menyusul di akhir anggaran"}.</p>
+    <table class="t"><tr><th>N</th><th>H-PSO</th><th>PSO-HC</th></tr>${[300, 1000, 2000, 5000, 10000].map(k => `<tr><td>${fmt(k)}</td><td>${fmt(get("HPSO", k, "makespan_s"))} s</td><td>${fmt(get("PSOHC", k, "makespan_s"))} s</td></tr>`).join("")}</table>`;
+  chart($("#hc1"), [{ color: "#4dabf7", pts: c.HPSO }, { color: "#ff922b", pts: c.PSOHC }], { x0: 0, x1: 3000, yf: v => fmt(v, 2) });
+}
+function bindLand(mk) {
+  $("#lSeed").onchange = mk;
+  $("#lPlay").onclick = () => { if (land.swarms.every(s => s.it >= land.maxIt)) mk(); land.playing = !land.playing; landCtl(); };
+  $("#lStep").onclick = () => { land.playing = false; landCtl(); landStep(); };
+  $("#lReset").onclick = mk;
+}
+
+/* ================= navigation ================= */
+let cur = -1;
+const seen = new Set();
+$("#dots").innerHTML = CH.map((c, i) => `<button data-i="${i}" title="${c.nav}">${i}. ${c.nav}</button>`).join("");
+$$("#dots button").forEach(b => b.onclick = () => go(+b.dataset.i));
+function go(i) {
+  i = Math.max(0, Math.min(CH.length - 1, i)); if (i === cur) return;
+  if (cur >= 0 && CH[cur].exit) CH[cur].exit();
+  land.playing = false; tip.style.display = "none";
+  cur = i; const c = CH[i]; seen.add(i);
+  activeWorlds = new Set([c.world]);
+  const P = $("#panel"); P.classList.add("hide");
+  setTimeout(() => { $("#pKick").innerHTML = c.kick; $("#pTitle").innerHTML = c.title; $("#pBody").innerHTML = c.body(); P.scrollTop = 0; P.classList.remove("hide"); $("#hud").classList.add("hide"); c.enter && c.enter(); }, 220);
+  flyTo(c.cam);
+  $$("#dots button").forEach((b, k) => { b.classList.toggle("on", k === i); b.classList.toggle("seen", seen.has(k) && k !== i); });
+  history.replaceState(null, "", "#" + i);
+}
+$("#prev").onclick = () => go(cur - 1); $("#next").onclick = () => go(cur + 1);
+addEventListener("keydown", e => { if (e.target.tagName === "INPUT") return; if (e.key === "ArrowRight" || e.key === "PageDown") go(cur + 1); if (e.key === "ArrowLeft" || e.key === "PageUp") go(cur - 1); });
+
+/* ================= loop ================= */
+/* shift the 3D view so it is centred in the free space between the panel and the HUD */
+let viewOff = 0;
+function frameOffset() {
+  const w = innerWidth, h = innerHeight;
+  if (w < 900) { if (viewOff) { camera.clearViewOffset(); viewOff = 0; } return; }
+  const left = 450, right = $("#hud").classList.contains("hide") ? 0 : 400, target = (left - right) / 2;
+  viewOff += (target - viewOff) * .1;
+  camera.setViewOffset(w, h, -viewOff, 0, w, h);
+}
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+let last = performance.now(), landAcc = 0;
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  tickTweens(dt);
+  if (autoSpin && !drag) rig.theta += autoSpin * dt;
+  mkPlane.position.y += (mkPlane.userData.ty - mkPlane.position.y) * Math.min(1, dt * 6);
+  raceTick(dt); barsTick(dt); confettiTick(dt);
+  trophy.rotation.y += dt * .8; seedMark.rotation.y += dt * 1.5;
+  if (land.playing && !land.busy) { landAcc += dt; if (landAcc > .12) { landAcc = 0; landStep(); } }
+  applyRig(); frameOffset(); renderer.render(scene, camera); updateLabels();
+  requestAnimationFrame(loop);
+}
+rig.t.copy(CH[0].cam.t); Object.assign(rig, { theta: 2.2, phi: .7, r: 90 });
+go(Math.min(CH.length - 1, parseInt(location.hash.slice(1)) || 0));
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
